@@ -30,6 +30,18 @@ class Recipe {
   /// Which "Categories" planet this dish belongs to.
   String get group => foodGroupOf(category);
 
+  /// Search: true when the query appears in the dish name, its cuisine or
+  /// its category, ignoring capitals. "paneer", "Thai" and "dessert" all work.
+  /// An empty query matches everything, so clearing the box shows every dish.
+  bool matches(String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return name.toLowerCase().contains(q) ||
+        area.toLowerCase().contains(q) ||
+        category.toLowerCase().contains(q) ||
+        group.toLowerCase().contains(q);
+  }
+
   /// The instructions split into one step per sentence.
   /// A numbered list is easier to follow mid-cooking than one long paragraph.
   List<String> get steps => instructions

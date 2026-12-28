@@ -51,3 +51,6 @@ app.*.map.json
 PROJECT_MASTER_CHECKPOINT.md
 CLAUDE_HANDOVER.md
 flutter_01.png
+
+# Output of tools/check.sh
+tools/check.log

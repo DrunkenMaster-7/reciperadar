@@ -14,5 +14,21 @@ class AppTheme {
         ),
         scaffoldBackgroundColor: AppColors.ink,
         fontFamily: AppType.text,
+        // The Undo bar after removing a favourite: dark, with the saffron action.
+        snackBarTheme: SnackBarThemeData(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xFF2A231E),
+          contentTextStyle: AppType.body.copyWith(fontSize: 15, height: 1.3),
+          actionTextColor: AppColors.saffron,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(6),
+            side: const BorderSide(color: AppColors.hairline),
+          ),
+        ),
+        textSelectionTheme: TextSelectionThemeData(
+          cursorColor: AppColors.saffron,
+          selectionColor: AppColors.saffron.withValues(alpha: 0.35),
+          selectionHandleColor: AppColors.saffron,
+        ),
       );
 }

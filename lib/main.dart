@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'screens/home_screen.dart';
+import 'screens/app_shell.dart';
 import 'theme/app_theme.dart';
 
 void main() => runApp(const RecipeRadarApp());
@@ -14,7 +14,7 @@ class RecipeRadarApp extends StatelessWidget {
       title: 'RecipeRadar',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
-      home: const HomeScreen(),
+      home: const AppShell(), // the parent that holds the tabs and favourites
     );
   }
 }

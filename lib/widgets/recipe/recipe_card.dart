@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../models/favourites.dart';
 import '../../models/recipe.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_space.dart';
 import '../../theme/app_type.dart';
 import '../../utils/format.dart';
 import '../common/diet_mark.dart';
+import '../common/favourite_button.dart';
 import '../common/pressable.dart';
 import 'recipe_image.dart';
 
@@ -14,6 +16,10 @@ import 'recipe_image.dart';
 /// Built to the Week 1 brief: its own widget file, rounded corners
 /// (ClipRRect, inside Pressable) and a fixed image height.
 /// Text sits below the photo, not on it, so it reads on every photo.
+///
+/// Week 2: a heart in the photo's top-right corner. It sits on top of the
+/// card's touch layer, so tapping the heart saves the dish and tapping
+/// anywhere else opens it.
 class RecipeCard extends StatelessWidget {
   static const double imageHeight = 168;
   static const double height = imageHeight + 112; // photo + text block (fits a two-line name)
@@ -21,14 +27,16 @@ class RecipeCard extends StatelessWidget {
   final Recipe recipe;
   final int number; // catalogue number, printed as № 01
   final VoidCallback? onTap;
+  final Favourites? favourites; // no heart when null
 
-  const RecipeCard({super.key, required this.recipe, required this.number, this.onTap});
+  const RecipeCard({super.key, required this.recipe, required this.number, this.onTap, this.favourites});
 
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final favourites = this.favourites;
 
-    return Pressable(
+    final card = Pressable(
       onTap: onTap,
       builder: (context, active) => ColoredBox(
         color: AppColors.surface,
@@ -84,6 +92,18 @@ class RecipeCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+
+    if (favourites == null) return card;
+    return Stack(
+      children: [
+        Positioned.fill(child: card),
+        Positioned(
+          top: AppSpace.sm,
+          right: AppSpace.sm,
+          child: FavouriteButton(recipe: recipe, favourites: favourites),
+        ),
+      ],
     );
   }
 }

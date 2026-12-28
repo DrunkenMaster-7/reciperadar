@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/sample_recipes.dart';
 import '../models/diet.dart';
+import '../models/favourites.dart';
 import '../models/meal_time.dart';
 import '../models/planet.dart';
 import '../models/recipe.dart';
@@ -15,11 +16,13 @@ import '../utils/format.dart';
 import '../widgets/common/choice_switch.dart';
 import '../widgets/common/contained.dart';
 import '../widgets/common/diet_mark.dart';
+import '../widgets/common/empty_state.dart';
 import '../widgets/common/illustrations.dart';
+import '../widgets/common/masthead.dart';
 import '../widgets/common/menu_card.dart';
-import '../widgets/common/radar_mark.dart';
 import '../widgets/common/reveal.dart';
-import '../widgets/common/round_button.dart';
+import '../widgets/common/search_field.dart';
+import '../widgets/recipe/group_chips.dart';
 import '../widgets/recipe/recipe_grid.dart';
 import '../widgets/solar/solar_system.dart';
 import 'planet_screen.dart';
@@ -33,8 +36,20 @@ import 'recipe_detail_screen.dart';
 /// - Two switches: what the planets stand for, and what the user eats.
 /// - Below the system, every dish in a plain grid (GridView.builder),
 ///   for people who would rather scan than explore.
+///
+/// Week 2:
+/// - A search box at the top. Typing means you already know what you want,
+///   so the solar system (made for browsing) steps aside and the matching
+///   dishes take its place. Clearing the box brings the system back.
+///   The box keeps the same place in both modes, so typing never makes
+///   the page jump.
+/// - Group chips above the grid (stretch goal), in "best for now" order.
+/// - Hearts on every card. The favourites list itself lives in the parent
+///   (AppShell) and is passed down here.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  final Favourites favourites;
+
+  const HomeScreen({super.key, required this.favourites});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -49,13 +64,28 @@ class _HomeScreenState extends State<HomeScreen> {
   Lens _lens = Lens.cuisine;
   DietFilter _diet = DietFilter.all;
 
+  // Search and chips (Week 2).
+  final TextEditingController _searchText = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
+  String _query = '';
+  String? _group; // null = every group
+
+  bool get _searching => _query.trim().isNotEmpty;
+
   MealTime get _mealTime => MealTime.forPart(night: _night, hour: _hour);
+
+  @override
+  void dispose() {
+    _searchText.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
 
   /// Catalogue number, fixed per dish however the list is sorted.
   int _numberOf(Recipe recipe) => sampleRecipes.indexOf(recipe) + 1;
 
   void _openRecipe(Recipe recipe) {
-    Navigator.of(context).push(RecipeDetailScreen.route(recipe, _numberOf(recipe)));
+    Navigator.of(context).push(RecipeDetailScreen.route(recipe, _numberOf(recipe), widget.favourites));
   }
 
   void _openPick(Recipe recipe) {
@@ -66,13 +96,26 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openPlanet(Planet planet) {
     Cues.enter();
     Navigator.of(context).push(
-      PlanetScreen.route(planet: planet, numberOf: _numberOf, moment: _mealTime.moment),
+      PlanetScreen.route(
+        planet: planet,
+        numberOf: _numberOf,
+        moment: _mealTime.moment,
+        favourites: widget.favourites,
+      ),
     );
   }
 
   void _toggleNight() {
     Cues.enter();
     setState(() => _night = !_night);
+  }
+
+  void _onSearch(String text) => setState(() => _query = text);
+
+  void _clearSearch() {
+    Cues.back();
+    _searchText.clear();
+    setState(() => _query = '');
   }
 
   @override
@@ -88,6 +131,36 @@ class _HomeScreenState extends State<HomeScreen> {
       homeCuisine: _homeCuisine,
     );
 
+    // Chips: the groups on screen right now, in "best for now" order.
+    // A chosen group that the diet switch has emptied quietly falls back to All.
+    final groups = <String>[];
+    for (final recipe in ranked) {
+      if (!groups.contains(recipe.group)) groups.add(recipe.group);
+    }
+    final group = groups.contains(_group) ? _group : null;
+
+    // What the grid shows: diet, then search (by name, cuisine or category), then chip.
+    final shown = ranked
+        .where((recipe) => recipe.matches(_query))
+        .where((recipe) => group == null || recipe.group == group)
+        .toList();
+
+    final dishes = _Dishes(
+      searching: _searching,
+      query: _query.trim(),
+      recipes: shown,
+      moment: mealTime.moment,
+      diet: _diet,
+      groups: groups,
+      group: group,
+      favourites: widget.favourites,
+      numberOf: _numberOf,
+      onOpen: _openRecipe,
+      onGroup: (value) => setState(() => _group = value),
+      onClearSearch: _clearSearch,
+      onAllDiets: () => setState(() => _diet = DietFilter.all),
+    );
+
     // Night shifts the whole page to a cooler black.
     return AnimatedContainer(
       duration: const Duration(milliseconds: 700),
@@ -100,12 +173,33 @@ class _HomeScreenState extends State<HomeScreen> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final side = constraints.maxWidth >= AppSpace.sideLayoutBreakpoint;
+              // The masthead and the search box are always the first two
+              // children, so the box keeps its focus when the mode changes.
+              final top = [
+                Contained(child: Masthead(note: mealTime.edition)),
+                Contained(
+                  child: SearchField(
+                    controller: _searchText,
+                    focusNode: _searchFocus,
+                    onChanged: _onSearch,
+                    onClear: _clearSearch,
+                    total: sampleRecipes.length,
+                  ),
+                ),
+              ];
+
+              if (_searching) {
+                return SingleChildScrollView(
+                  child: Column(children: [...top, Contained(child: dishes)]),
+                );
+              }
+
               final header = _Header(
                 mealTime: mealTime,
                 pick: pick,
                 lens: _lens,
                 diet: _diet,
-                big: side && constraints.maxHeight >= 760,
+                big: side && constraints.maxHeight >= 900,
                 centered: !side,
                 onPick: _openPick,
                 onLens: (lens) => setState(() => _lens = lens),
@@ -121,15 +215,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 farLabel: 'Further out',
                 header: side ? null : header, // on phones the header sits inside the system
               );
-              final grid = _AllDishes(
-                recipes: ranked,
-                moment: mealTime.moment,
-                numberOf: _numberOf,
-                onOpen: _openRecipe,
+              return SingleChildScrollView(
+                child: Column(
+                  children: [
+                    ...top,
+                    if (side) _laptopHero(constraints, header, system) else system,
+                    Contained(child: dishes),
+                  ],
+                ),
               );
-              return side
-                  ? _laptopLayout(constraints, header, system, grid)
-                  : _phoneLayout(system, grid);
             },
           ),
         ),
@@ -137,81 +231,25 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Phone and tablet: one long poster. The Sun / Moon and the header live
-  /// inside the system; planets continue down the page; every dish follows.
-  Widget _phoneLayout(Widget system, Widget grid) {
-    return SingleChildScrollView(
-      child: Column(
-        children: [
-          Contained(child: _Masthead(edition: _mealTime.edition)),
-          system,
-          Contained(child: grid),
-        ],
-      ),
-    );
-  }
-
   /// Laptop: words on the left inside the content column, the sun resting
-  /// on the right edge of the screen, every dish below.
-  Widget _laptopLayout(BoxConstraints c, Widget header, Widget system, Widget grid) {
-    final heroHeight = math.max(c.maxHeight, 680.0);
-    final textWidth = 460.0;
+  /// on the right edge of the screen. The masthead and search sit above it.
+  Widget _laptopHero(BoxConstraints c, Widget header, Widget system) {
+    const topBlock = 132.0; // masthead + search box
+    final heroHeight = math.max(c.maxHeight - topBlock, 600.0);
+    const textWidth = 460.0;
     final systemLeft = Contained.leftEdge(c.maxWidth) + textWidth + AppSpace.xxxl;
 
-    return SingleChildScrollView(
-      child: Column(
+    return SizedBox(
+      height: heroHeight,
+      child: Stack(
         children: [
-          SizedBox(
-            height: heroHeight,
-            child: Stack(
-              children: [
-                Positioned(left: systemLeft, top: 88, right: 0, bottom: AppSpace.xl, child: system),
-                Contained(
-                  child: Column(
-                    children: [
-                      _Masthead(edition: _mealTime.edition),
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: SizedBox(width: textWidth, child: header),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+          Positioned(left: systemLeft, top: AppSpace.lg, right: 0, bottom: AppSpace.xl, child: system),
+          Contained(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SizedBox(width: textWidth, child: header),
             ),
           ),
-          Contained(child: grid),
-        ],
-      ),
-    );
-  }
-}
-
-/// Brand on the left; today's edition and the sound switch on the right.
-class _Masthead extends StatelessWidget {
-  final String edition;
-
-  const _Masthead({required this.edition});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.lg),
-      child: Row(
-        children: [
-          const RadarMark(size: 24),
-          const SizedBox(width: AppSpace.md),
-          Text('RECIPERADAR', style: AppType.label.copyWith(color: AppColors.cream, letterSpacing: 3)),
-          const Spacer(),
-          // On the narrowest phones the edition would push the sound switch
-          // off screen; the menu card already says which menu this is.
-          if (MediaQuery.sizeOf(context).width >= 400) ...[
-            Text(edition.toUpperCase(), style: AppType.label),
-            const SizedBox(width: AppSpace.lg),
-          ],
-          const SoundToggle(),
         ],
       ),
     );
@@ -357,42 +395,107 @@ class _PickLine extends StatelessWidget {
   }
 }
 
-/// Every dish, ranked for the moment, in a plain grid.
-class _AllDishes extends StatelessWidget {
+/// The grid under the system, and the results while searching.
+/// Both are the same list, so they share one widget: a heading that says
+/// what you are looking at, the chips, then the cards or an empty state.
+class _Dishes extends StatelessWidget {
+  final bool searching;
+  final String query;
   final List<Recipe> recipes;
   final String moment;
+  final DietFilter diet;
+  final List<String> groups;
+  final String? group;
+  final Favourites favourites;
   final int Function(Recipe recipe) numberOf;
   final ValueChanged<Recipe> onOpen;
+  final ValueChanged<String?> onGroup;
+  final VoidCallback onClearSearch;
+  final VoidCallback onAllDiets;
 
-  const _AllDishes({required this.recipes, required this.moment, required this.numberOf, required this.onOpen});
+  const _Dishes({
+    required this.searching,
+    required this.query,
+    required this.recipes,
+    required this.moment,
+    required this.diet,
+    required this.groups,
+    required this.group,
+    required this.favourites,
+    required this.numberOf,
+    required this.onOpen,
+    required this.onGroup,
+    required this.onClearSearch,
+    required this.onAllDiets,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final count = recipes.length;
+    final narrowing = [
+      if (diet != DietFilter.all) '${diet.label} only',
+      ?group,
+    ];
+
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.xxxl, bottom: AppSpace.huge),
+      padding: EdgeInsets.only(top: searching ? AppSpace.xxl : AppSpace.xxxl, bottom: AppSpace.huge),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Text('Every dish', style: AppType.headline.copyWith(fontSize: 40)),
-              const SizedBox(width: AppSpace.lg),
-              const SpoonForkArt(size: 36),
-            ],
-          ),
+          if (searching)
+            Text.rich(
+              TextSpan(
+                children: [
+                  const TextSpan(text: 'Looking for '),
+                  TextSpan(text: '“$query”', style: AppType.headlineItalic.copyWith(fontSize: 40)),
+                ],
+              ),
+              style: AppType.headline.copyWith(fontSize: 40, height: 1.1),
+            )
+          else
+            Row(
+              children: [
+                Text('Every dish', style: AppType.headline.copyWith(fontSize: 40)),
+                const SizedBox(width: AppSpace.lg),
+                const SpoonForkArt(size: 36),
+              ],
+            ),
           const SizedBox(height: AppSpace.sm),
-          // Two pieces, so a narrow screen breaks the line at the dot.
+          // Separate pieces, so a narrow screen breaks the line at a dot.
           Wrap(
             spacing: AppSpace.md,
             children: [
-              Text('${twoDigits(recipes.length)} DISHES  ·', style: AppType.label),
-              Text('BEST FOR ${moment.toUpperCase()} FIRST', style: AppType.label),
+              Text('${twoDigits(count)} ${count == 1 ? 'DISH' : 'DISHES'}', style: AppType.label),
+              for (final note in narrowing) Text('·  ${note.toUpperCase()}', style: AppType.label),
+              if (count > 1) Text('·  BEST FOR ${moment.toUpperCase()} FIRST', style: AppType.label),
             ],
           ),
           const SizedBox(height: AppSpace.lg),
+          GroupChips(groups: groups, selected: group, onChanged: onGroup),
+          const SizedBox(height: AppSpace.lg),
           const Divider(height: 1, thickness: 1, color: AppColors.hairline),
           const SizedBox(height: AppSpace.xl),
-          RecipeGrid(recipes: recipes, numberOf: numberOf, onOpen: onOpen, shrinkWrap: true),
+          if (recipes.isEmpty)
+            EmptyState(
+              title: 'No recipes found',
+              message: searching
+                  ? 'Nothing on the radar for “$query”. Try a dish name, a cuisine like Indian, '
+                      'or a category like Dessert.'
+                  : 'No ${group?.toLowerCase() ?? ''} dishes with this diet choice yet.',
+              actions: [
+                if (searching) EmptyAction(label: 'Clear search', onTap: onClearSearch),
+                if (diet != DietFilter.all) EmptyAction(label: 'Show all diets', onTap: onAllDiets),
+                if (group != null) EmptyAction(label: 'Show every group', onTap: () => onGroup(null)),
+              ],
+            )
+          else
+            RecipeGrid(
+              recipes: recipes,
+              numberOf: numberOf,
+              onOpen: onOpen,
+              favourites: favourites,
+              shrinkWrap: true,
+            ),
         ],
       ),
     );

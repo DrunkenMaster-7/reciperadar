@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/diet.dart';
+import '../models/favourites.dart';
 import '../models/recipe.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_space.dart';
 import '../theme/app_type.dart';
 import '../utils/format.dart';
 import '../widgets/common/diet_mark.dart';
+import '../widgets/common/favourite_button.dart';
 import '../widgets/common/illustrations.dart';
 import '../widgets/common/reveal.dart';
 import '../widgets/common/round_button.dart';
@@ -19,19 +21,24 @@ import '../widgets/recipe/recipe_image.dart';
 
 /// One recipe, read like a page from a cookbook.
 /// The order follows how a cook thinks: what is it, what do I need, what do I do.
+///
+/// Week 2: opened with Navigator.push from any card, and the tapped Recipe
+/// arrives through the constructor. The heart sits opposite the back
+/// button, in the same 44px round style, so the two read as a pair.
 class RecipeDetailScreen extends StatelessWidget {
   final Recipe recipe;
   final int number; // catalogue number, printed as № 01
+  final Favourites favourites;
 
-  const RecipeDetailScreen({super.key, required this.recipe, required this.number});
+  const RecipeDetailScreen({super.key, required this.recipe, required this.number, required this.favourites});
 
   /// Opens this screen with a soft fade, while the photo flies in from the card.
-  static Route<void> route(Recipe recipe, int number) {
+  static Route<void> route(Recipe recipe, int number, Favourites favourites) {
     return PageRouteBuilder<void>(
       transitionDuration: const Duration(milliseconds: 550),
       reverseTransitionDuration: const Duration(milliseconds: 420),
       pageBuilder: (context, animation, secondaryAnimation) =>
-          RecipeDetailScreen(recipe: recipe, number: number),
+          RecipeDetailScreen(recipe: recipe, number: number, favourites: favourites),
       transitionsBuilder: (context, animation, secondaryAnimation, child) => FadeTransition(
         opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
         child: child,
@@ -64,6 +71,10 @@ class RecipeDetailScreen extends StatelessWidget {
               padding: const EdgeInsets.only(left: AppSpace.lg),
               child: Center(child: RoundButton.back(context)),
             ),
+            actions: [
+              FavouriteButton(recipe: recipe, favourites: favourites),
+              const SizedBox(width: AppSpace.lg),
+            ],
             flexibleSpace: FlexibleSpaceBar(
               collapseMode: CollapseMode.parallax,
               background: Stack(

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../models/favourites.dart';
 import '../../models/recipe.dart';
 import '../../services/cues.dart';
 import '../../theme/app_space.dart';
@@ -13,6 +14,7 @@ class RecipeGrid extends StatelessWidget {
   final List<Recipe> recipes;
   final int Function(Recipe recipe) numberOf;
   final ValueChanged<Recipe> onOpen;
+  final Favourites? favourites; // shows a heart on every card when given
   final ScrollController? controller;
   final EdgeInsets padding;
 
@@ -24,6 +26,7 @@ class RecipeGrid extends StatelessWidget {
     required this.recipes,
     required this.numberOf,
     required this.onOpen,
+    this.favourites,
     this.controller,
     this.padding = EdgeInsets.zero,
     this.shrinkWrap = false,
@@ -47,10 +50,12 @@ class RecipeGrid extends StatelessWidget {
         itemBuilder: (context, index) {
           final recipe = recipes[index];
           return Reveal(
+            key: ValueKey(recipe.id),
             delay: Duration(milliseconds: (index * 50).clamp(0, 500)),
             child: RecipeCard(
               recipe: recipe,
               number: numberOf(recipe),
+              favourites: favourites,
               onTap: () {
                 Cues.tap();
                 onOpen(recipe);

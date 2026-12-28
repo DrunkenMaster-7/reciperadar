@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/favourites.dart';
 import '../models/planet.dart';
 import '../models/recipe.dart';
 import '../theme/app_colors.dart';
@@ -19,19 +20,27 @@ class PlanetScreen extends StatelessWidget {
   final Planet planet;
   final int Function(Recipe recipe) numberOf;
   final String moment; // "the evening", from the time of day
+  final Favourites favourites;
 
-  const PlanetScreen({super.key, required this.planet, required this.numberOf, required this.moment});
+  const PlanetScreen({
+    super.key,
+    required this.planet,
+    required this.numberOf,
+    required this.moment,
+    required this.favourites,
+  });
 
   static Route<void> route({
     required Planet planet,
     required int Function(Recipe recipe) numberOf,
     required String moment,
+    required Favourites favourites,
   }) {
     return PageRouteBuilder<void>(
       transitionDuration: const Duration(milliseconds: 700),
       reverseTransitionDuration: const Duration(milliseconds: 500),
       pageBuilder: (context, animation, secondaryAnimation) =>
-          PlanetScreen(planet: planet, numberOf: numberOf, moment: moment),
+          PlanetScreen(planet: planet, numberOf: numberOf, moment: moment, favourites: favourites),
       transitionsBuilder: (context, animation, secondaryAnimation, child) => FadeTransition(
         opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
         child: child,
@@ -96,8 +105,9 @@ class PlanetScreen extends StatelessWidget {
                         recipes: planet.recipes,
                         numberOf: numberOf,
                         shrinkWrap: true,
+                        favourites: favourites,
                         onOpen: (recipe) => Navigator.of(context).push(
-                          RecipeDetailScreen.route(recipe, numberOf(recipe)),
+                          RecipeDetailScreen.route(recipe, numberOf(recipe), favourites),
                         ),
                       ),
                     ],
