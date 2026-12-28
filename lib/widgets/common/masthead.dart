@@ -23,15 +23,21 @@ class Masthead extends StatelessWidget {
           const RadarMark(size: 24),
           const SizedBox(width: AppSpace.md),
           Text('RECIPERADAR', style: AppType.label.copyWith(color: AppColors.cream, letterSpacing: 3)),
-          const Spacer(),
-          // On the narrowest phones the note would push the sound switch
-          // off screen; the page below already says where you are.
-          if (note != null && MediaQuery.sizeOf(context).width >= 400) ...[
-            Flexible(
-              child: Text(note.toUpperCase(), style: AppType.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-            const SizedBox(width: AppSpace.lg),
-          ],
+          // All the free space sits between the brand and the note, so the
+          // note and the sound switch line up with the content's right edge.
+          // On the narrowest phones the note is dropped; the page says where you are.
+          Expanded(
+            child: note != null && MediaQuery.sizeOf(context).width >= 400
+                ? Text(
+                    note.toUpperCase(),
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.label,
+                  )
+                : const SizedBox.shrink(),
+          ),
+          const SizedBox(width: AppSpace.lg),
           const SoundToggle(),
         ],
       ),

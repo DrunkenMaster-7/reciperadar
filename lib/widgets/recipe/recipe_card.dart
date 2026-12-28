@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../models/cooking.dart';
 import '../../models/favourites.dart';
 import '../../models/recipe.dart';
 import '../../theme/app_colors.dart';
@@ -28,8 +29,9 @@ class RecipeCard extends StatelessWidget {
   final int number; // catalogue number, printed as № 01
   final VoidCallback? onTap;
   final Favourites? favourites; // no heart when null
+  final CookLog? cookLog; // a "cooked" stamp once you've made the dish
 
-  const RecipeCard({super.key, required this.recipe, required this.number, this.onTap, this.favourites});
+  const RecipeCard({super.key, required this.recipe, required this.number, this.onTap, this.favourites, this.cookLog});
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +57,19 @@ class RecipeCard extends StatelessWidget {
                     left: AppSpace.sm,
                     child: _NumberTag(number: number, lit: active),
                   ),
+                  // Bottom-left corner: clear of the number (top-left) and the heart (top-right).
+                  if (cookLog != null)
+                    Positioned(
+                      left: AppSpace.sm,
+                      bottom: AppSpace.sm,
+                      child: ListenableBuilder(
+                        listenable: cookLog!,
+                        builder: (context, _) {
+                          final times = cookLog!.timesCooked(recipe);
+                          return times == 0 ? const SizedBox.shrink() : _CookedStamp(times: times);
+                        },
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -104,6 +119,29 @@ class RecipeCard extends StatelessWidget {
           child: FavouriteButton(recipe: recipe, favourites: favourites),
         ),
       ],
+    );
+  }
+}
+
+/// Proof you made it: a small stamp, like a mark in a well-used cookbook.
+class _CookedStamp extends StatelessWidget {
+  final int times;
+
+  const _CookedStamp({required this.times});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+      decoration: BoxDecoration(
+        color: AppColors.ink.withValues(alpha: 0.82),
+        border: Border.all(color: AppColors.saffron),
+        borderRadius: BorderRadius.circular(AppSpace.xs),
+      ),
+      child: Text(
+        times == 1 ? '✓ COOKED' : '✓ COOKED ${times}X',
+        style: AppType.label.copyWith(color: AppColors.saffron),
+      ),
     );
   }
 }

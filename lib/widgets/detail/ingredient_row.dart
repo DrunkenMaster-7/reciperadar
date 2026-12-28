@@ -28,7 +28,7 @@ class IngredientRow extends StatelessWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.62),
+                constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.6),
                 child: Text(name, style: AppType.body),
               ),
               const SizedBox(width: 10),
@@ -46,7 +46,13 @@ class IngredientRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              Text(quantity, style: AppType.quantity),
+              // A long quantity ("1 tbsp chopped") wraps under itself instead of
+              // pushing past the screen edge on narrow phones.
+              // Name (60%) + quantity (30%) + gaps always fit inside the row.
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.3),
+                child: Text(quantity, textAlign: TextAlign.end, style: AppType.quantity),
+              ),
             ],
           ),
         );

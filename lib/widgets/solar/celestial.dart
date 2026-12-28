@@ -130,7 +130,15 @@ class _SwitchPillState extends State<SwitchPill> {
             children: [
               Icon(widget.night ? Icons.light_mode_outlined : Icons.dark_mode_outlined, size: 16, color: color),
               const SizedBox(width: AppSpace.sm),
-              Text(text.toUpperCase(), style: AppType.label.copyWith(color: color)),
+              // Shrinks with an ellipsis rather than ever pushing past the pill.
+              Flexible(
+                child: Text(
+                  text.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.label.copyWith(color: color),
+                ),
+              ),
             ],
           ),
         ),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/cooking.dart';
 import '../models/favourites.dart';
 import '../models/planet.dart';
 import '../models/recipe.dart';
@@ -21,6 +22,7 @@ class PlanetScreen extends StatelessWidget {
   final int Function(Recipe recipe) numberOf;
   final String moment; // "the evening", from the time of day
   final Favourites favourites;
+  final CookLog cookLog;
 
   const PlanetScreen({
     super.key,
@@ -28,6 +30,7 @@ class PlanetScreen extends StatelessWidget {
     required this.numberOf,
     required this.moment,
     required this.favourites,
+    required this.cookLog,
   });
 
   static Route<void> route({
@@ -35,12 +38,13 @@ class PlanetScreen extends StatelessWidget {
     required int Function(Recipe recipe) numberOf,
     required String moment,
     required Favourites favourites,
+    required CookLog cookLog,
   }) {
     return PageRouteBuilder<void>(
       transitionDuration: const Duration(milliseconds: 700),
       reverseTransitionDuration: const Duration(milliseconds: 500),
       pageBuilder: (context, animation, secondaryAnimation) =>
-          PlanetScreen(planet: planet, numberOf: numberOf, moment: moment, favourites: favourites),
+          PlanetScreen(planet: planet, numberOf: numberOf, moment: moment, favourites: favourites, cookLog: cookLog),
       transitionsBuilder: (context, animation, secondaryAnimation, child) => FadeTransition(
         opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
         child: child,
@@ -106,8 +110,9 @@ class PlanetScreen extends StatelessWidget {
                         numberOf: numberOf,
                         shrinkWrap: true,
                         favourites: favourites,
+                        cookLog: cookLog,
                         onOpen: (recipe) => Navigator.of(context).push(
-                          RecipeDetailScreen.route(recipe, numberOf(recipe), favourites),
+                          RecipeDetailScreen.route(recipe, numberOf(recipe), favourites, cookLog),
                         ),
                       ),
                     ],

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/sample_recipes.dart';
+import '../models/cooking.dart';
 import '../models/favourites.dart';
 import '../models/recipe.dart';
 import '../theme/app_colors.dart';
@@ -21,9 +22,10 @@ import 'recipe_detail_screen.dart';
 /// disappears at once (ListenableBuilder rebuilds the shelf on every change).
 class FavouritesScreen extends StatelessWidget {
   final Favourites favourites;
+  final CookLog cookLog;
   final VoidCallback onBrowse; // takes you back to the Home tab
 
-  const FavouritesScreen({super.key, required this.favourites, required this.onBrowse});
+  const FavouritesScreen({super.key, required this.favourites, required this.cookLog, required this.onBrowse});
 
   int _numberOf(Recipe recipe) => sampleRecipes.indexOf(recipe) + 1;
 
@@ -83,9 +85,10 @@ class FavouritesScreen extends StatelessWidget {
                         recipes: saved,
                         numberOf: _numberOf,
                         favourites: favourites,
+                        cookLog: cookLog,
                         shrinkWrap: true,
                         onOpen: (recipe) => Navigator.of(context).push(
-                          RecipeDetailScreen.route(recipe, _numberOf(recipe), favourites),
+                          RecipeDetailScreen.route(recipe, _numberOf(recipe), favourites, cookLog),
                         ),
                       ),
                     const SizedBox(height: AppSpace.huge),

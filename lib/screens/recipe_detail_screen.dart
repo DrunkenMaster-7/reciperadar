@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/cooking.dart';
 import '../models/diet.dart';
 import '../models/favourites.dart';
 import '../models/recipe.dart';
@@ -10,6 +11,7 @@ import '../utils/format.dart';
 import '../widgets/common/diet_mark.dart';
 import '../widgets/common/favourite_button.dart';
 import '../widgets/common/illustrations.dart';
+import '../widgets/common/pressable.dart';
 import '../widgets/common/reveal.dart';
 import '../widgets/common/round_button.dart';
 import '../widgets/detail/ingredient_row.dart';
@@ -18,6 +20,7 @@ import '../widgets/detail/stat_strip.dart';
 import '../widgets/detail/step_row.dart';
 import '../widgets/detail/tag_chip.dart';
 import '../widgets/recipe/recipe_image.dart';
+import 'cook_screen.dart';
 
 /// One recipe, read like a page from a cookbook.
 /// The order follows how a cook thinks: what is it, what do I need, what do I do.
@@ -29,16 +32,23 @@ class RecipeDetailScreen extends StatelessWidget {
   final Recipe recipe;
   final int number; // catalogue number, printed as № 01
   final Favourites favourites;
+  final CookLog cookLog;
 
-  const RecipeDetailScreen({super.key, required this.recipe, required this.number, required this.favourites});
+  const RecipeDetailScreen({
+    super.key,
+    required this.recipe,
+    required this.number,
+    required this.favourites,
+    required this.cookLog,
+  });
 
   /// Opens this screen with a soft fade, while the photo flies in from the card.
-  static Route<void> route(Recipe recipe, int number, Favourites favourites) {
+  static Route<void> route(Recipe recipe, int number, Favourites favourites, CookLog cookLog) {
     return PageRouteBuilder<void>(
       transitionDuration: const Duration(milliseconds: 550),
       reverseTransitionDuration: const Duration(milliseconds: 420),
       pageBuilder: (context, animation, secondaryAnimation) =>
-          RecipeDetailScreen(recipe: recipe, number: number, favourites: favourites),
+          RecipeDetailScreen(recipe: recipe, number: number, favourites: favourites, cookLog: cookLog),
       transitionsBuilder: (context, animation, secondaryAnimation, child) => FadeTransition(
         opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
         child: child,
@@ -56,6 +66,14 @@ class RecipeDetailScreen extends StatelessWidget {
     final reason = recipe.dietReason;
 
     return Scaffold(
+      // Week 2 redesign: the way into Cook mode, always within thumb reach.
+      bottomNavigationBar: _CookBar(
+        recipe: recipe,
+        cookLog: cookLog,
+        onCook: () => Navigator.of(context).push(
+          CookScreen.route(recipe: recipe, number: number, cookLog: cookLog, favourites: favourites),
+        ),
+      ),
       body: CustomScrollView(
         slivers: [
           // The photo fills the top, then shrinks away as you scroll,
@@ -150,7 +168,11 @@ class RecipeDetailScreen extends StatelessWidget {
                       const SizedBox(height: AppSpace.xxxl),
                       const SectionHeading(number: '01', title: 'What you need', art: LadleArt()),
                       const SizedBox(height: AppSpace.sm),
-                      for (final item in recipe.ingredients) IngredientRow(text: item),
+                      for (var i = 0; i < recipe.ingredients.length; i++)
+                        Reveal(
+                          delay: Duration(milliseconds: (200 + i * 30).clamp(0, 650)),
+                          child: IngredientRow(text: recipe.ingredients[i]),
+                        ),
                       const SizedBox(height: AppSpace.xxxl),
                       const SectionHeading(number: '02', title: 'How to make it', art: HandiArt(size: 40, steam: false)),
                       const SizedBox(height: AppSpace.xl),
@@ -166,6 +188,103 @@ class RecipeDetailScreen extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The bar under every recipe: how long the dish is, and one big way in.
+/// If you left this dish halfway, it offers to pick up where you stopped.
+class _CookBar extends StatelessWidget {
+  final Recipe recipe;
+  final CookLog cookLog;
+  final VoidCallback onCook;
+
+  const _CookBar({required this.recipe, required this.cookLog, required this.onCook});
+
+  @override
+  Widget build(BuildContext context) {
+    final steps = recipe.steps;
+    final timers = steps.where((step) => timerIn(step) != null).length;
+    final narrow = MediaQuery.sizeOf(context).width < 400;
+    final gutter = AppSpace.gutter(MediaQuery.sizeOf(context).width >= AppSpace.wideBreakpoint);
+
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.ink,
+        border: Border(top: BorderSide(color: AppColors.hairline)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(gutter, AppSpace.md, gutter, AppSpace.md),
+              child: ListenableBuilder(
+                listenable: cookLog,
+                builder: (context, _) {
+                  final stopped = cookLog.stoppedAt(recipe);
+                  final cooked = cookLog.timesCooked(recipe);
+                  final title = stopped == null
+                      ? 'Start cooking'
+                      : stopped < 0
+                          ? 'Resume gathering'
+                          : 'Resume at step ${stopped + 1}';
+                  final meta = [
+                    '${twoDigits(steps.length)} STEPS',
+                    if (timers > 0 && !narrow) '$timers ${timers == 1 ? 'TIMER' : 'TIMERS'}',
+                    if (cooked > 0) 'COOKED ${cooked}X',
+                  ].join('  ·  ');
+
+                  return SizedBox(
+                    height: 60,
+                    child: Pressable(
+                      onTap: onCook,
+                      radius: AppSpace.sm,
+                      builder: (context, active) => AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        color: active ? const Color(0xFFF08A45) : AppColors.saffron,
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppType.title.copyWith(fontSize: 19, color: AppColors.ink),
+                                  ),
+                                  Text(
+                                    meta,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppType.label.copyWith(color: AppColors.ink.withValues(alpha: 0.7)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: AppSpace.md),
+                            AnimatedSlide(
+                              offset: Offset(active ? 0.15 : 0, 0),
+                              duration: const Duration(milliseconds: 200),
+                              child: const Icon(Icons.arrow_forward, color: AppColors.ink),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

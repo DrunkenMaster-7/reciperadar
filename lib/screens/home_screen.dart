@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/sample_recipes.dart';
+import '../models/cooking.dart';
 import '../models/diet.dart';
 import '../models/favourites.dart';
 import '../models/meal_time.dart';
@@ -48,8 +49,9 @@ import 'recipe_detail_screen.dart';
 ///   (AppShell) and is passed down here.
 class HomeScreen extends StatefulWidget {
   final Favourites favourites;
+  final CookLog cookLog;
 
-  const HomeScreen({super.key, required this.favourites});
+  const HomeScreen({super.key, required this.favourites, required this.cookLog});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -85,7 +87,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _numberOf(Recipe recipe) => sampleRecipes.indexOf(recipe) + 1;
 
   void _openRecipe(Recipe recipe) {
-    Navigator.of(context).push(RecipeDetailScreen.route(recipe, _numberOf(recipe), widget.favourites));
+    Navigator.of(context).push(RecipeDetailScreen.route(recipe, _numberOf(recipe), widget.favourites, widget.cookLog));
   }
 
   void _openPick(Recipe recipe) {
@@ -101,6 +103,7 @@ class _HomeScreenState extends State<HomeScreen> {
         numberOf: _numberOf,
         moment: _mealTime.moment,
         favourites: widget.favourites,
+        cookLog: widget.cookLog,
       ),
     );
   }
@@ -154,6 +157,7 @@ class _HomeScreenState extends State<HomeScreen> {
       groups: groups,
       group: group,
       favourites: widget.favourites,
+      cookLog: widget.cookLog,
       numberOf: _numberOf,
       onOpen: _openRecipe,
       onGroup: (value) => setState(() => _group = value),
@@ -190,7 +194,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
               if (_searching) {
                 return SingleChildScrollView(
-                  child: Column(children: [...top, Contained(child: dishes)]),
+                  child: Column(children: [...top, _ModeSwitch(searching: true, child: Contained(child: dishes))]),
                 );
               }
 
@@ -219,8 +223,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Column(
                   children: [
                     ...top,
-                    if (side) _laptopHero(constraints, header, system) else system,
-                    Contained(child: dishes),
+                    _ModeSwitch(
+                      searching: false,
+                      child: Column(
+                        children: [
+                          if (side) _laptopHero(constraints, header, system) else system,
+                          Contained(child: dishes),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               );
@@ -235,7 +246,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// on the right edge of the screen. The masthead and search sit above it.
   Widget _laptopHero(BoxConstraints c, Widget header, Widget system) {
     const topBlock = 132.0; // masthead + search box
-    final heroHeight = math.max(c.maxHeight - topBlock, 600.0);
+    final heroHeight = math.max(c.maxHeight - topBlock, 680.0);
     const textWidth = 460.0;
     final systemLeft = Contained.leftEdge(c.maxWidth) + textWidth + AppSpace.xxxl;
 
@@ -247,7 +258,13 @@ class _HomeScreenState extends State<HomeScreen> {
           Contained(
             child: Align(
               alignment: Alignment.centerLeft,
-              child: SizedBox(width: textWidth, child: header),
+              // On short laptop screens the menu card scales down a little
+              // instead of spilling past the bottom of the hero.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: SizedBox(width: textWidth, child: header),
+              ),
             ),
           ),
         ],
@@ -395,6 +412,38 @@ class _PickLine extends StatelessWidget {
   }
 }
 
+/// The handover between browsing (the solar system) and searching.
+/// The old view fades out completely before the new one fades in, so the
+/// two are never on screen together and nothing ever sits on top of text.
+class _ModeSwitch extends StatelessWidget {
+  final bool searching;
+  final Widget child;
+
+  const _ModeSwitch({required this.searching, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    return AnimatedSwitcher(
+      duration: still ? Duration.zero : const Duration(milliseconds: 360),
+      switchInCurve: const Interval(0.5, 1, curve: Curves.easeOutCubic),
+      switchOutCurve: const Interval(0.5, 1, curve: Curves.easeInCubic),
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.topCenter,
+        children: [...previous, ?current],
+      ),
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: SlideTransition(
+          position: Tween(begin: const Offset(0, 0.02), end: Offset.zero).animate(animation),
+          child: child,
+        ),
+      ),
+      child: KeyedSubtree(key: ValueKey(searching), child: child),
+    );
+  }
+}
+
 /// The grid under the system, and the results while searching.
 /// Both are the same list, so they share one widget: a heading that says
 /// what you are looking at, the chips, then the cards or an empty state.
@@ -407,6 +456,7 @@ class _Dishes extends StatelessWidget {
   final List<String> groups;
   final String? group;
   final Favourites favourites;
+  final CookLog cookLog;
   final int Function(Recipe recipe) numberOf;
   final ValueChanged<Recipe> onOpen;
   final ValueChanged<String?> onGroup;
@@ -422,6 +472,7 @@ class _Dishes extends StatelessWidget {
     required this.groups,
     required this.group,
     required this.favourites,
+    required this.cookLog,
     required this.numberOf,
     required this.onOpen,
     required this.onGroup,
@@ -455,7 +506,7 @@ class _Dishes extends StatelessWidget {
           else
             Row(
               children: [
-                Text('Every dish', style: AppType.headline.copyWith(fontSize: 40)),
+                Flexible(child: Text('Every dish', style: AppType.headline.copyWith(fontSize: 40))),
                 const SizedBox(width: AppSpace.lg),
                 const SpoonForkArt(size: 36),
               ],
@@ -494,6 +545,7 @@ class _Dishes extends StatelessWidget {
               numberOf: numberOf,
               onOpen: onOpen,
               favourites: favourites,
+              cookLog: cookLog,
               shrinkWrap: true,
             ),
         ],

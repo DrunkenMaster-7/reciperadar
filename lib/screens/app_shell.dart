@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/cooking.dart';
 import '../models/favourites.dart';
 import '../services/cues.dart';
 import '../theme/app_colors.dart';
@@ -26,13 +27,66 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
+/// Eases a tab in when it is chosen: a short fade and a lift of a few
+/// pixels, so switching tabs feels like turning to another page of the
+/// same book rather than a hard cut. The tab's own state is untouched.
+class _TabEnter extends StatefulWidget {
+  final bool active;
+  final Widget child;
+
+  const _TabEnter({required this.active, required this.child});
+
+  @override
+  State<_TabEnter> createState() => _TabEnterState();
+}
+
+class _TabEnterState extends State<_TabEnter> with SingleTickerProviderStateMixin {
+  late final AnimationController _enter = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 380),
+    value: 1,
+  );
+  late final Animation<double> _curve = CurvedAnimation(parent: _enter, curve: Curves.easeOutCubic);
+
+  @override
+  void didUpdateWidget(_TabEnter old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _enter.value = 1;
+      } else {
+        _enter.forward(from: 0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _enter.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _curve,
+      child: SlideTransition(
+        position: Tween(begin: const Offset(0, 0.015), end: Offset.zero).animate(_curve),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
 class _AppShellState extends State<AppShell> {
   final Favourites _favourites = Favourites();
+  final CookLog _cookLog = CookLog(); // what you've cooked and where you stopped
   int _tab = 0; // 0 = Home, 1 = Favourites
 
   @override
   void dispose() {
     _favourites.dispose();
+    _cookLog.dispose();
     super.dispose();
   }
 
@@ -45,20 +99,30 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final tabs = [
-      HomeScreen(favourites: _favourites),
-      FavouritesScreen(favourites: _favourites, onBrowse: () => _goTo(0)),
+      HomeScreen(favourites: _favourites, cookLog: _cookLog),
+      FavouritesScreen(favourites: _favourites, cookLog: _cookLog, onBrowse: () => _goTo(0)),
     ];
 
     return Scaffold(
       body: IndexedStack(
         index: _tab,
         children: [
-          for (var i = 0; i < tabs.length; i++) HeroMode(enabled: i == _tab, child: tabs[i]),
+          for (var i = 0; i < tabs.length; i++)
+            HeroMode(enabled: i == _tab, child: _TabEnter(active: i == _tab, child: tabs[i])),
         ],
       ),
+      // The bar's colour runs edge to edge, but its two tabs stay together in
+      // a 480px column, so on a wide screen they aren't a long mouse trip apart.
       bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.hairline))),
-        child: ListenableBuilder(
+        decoration: const BoxDecoration(
+          color: AppColors.ink,
+          border: Border(top: BorderSide(color: AppColors.hairline)),
+        ),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: ListenableBuilder(
           listenable: _favourites,
           builder: (context, _) => BottomNavigationBar(
             currentIndex: _tab,
@@ -89,6 +153,8 @@ class _AppShellState extends State<AppShell> {
                 tooltip: 'Favourites',
               ),
             ],
+          ),
+        ),
           ),
         ),
       ),
