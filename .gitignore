@@ -50,7 +50,7 @@ app.*.map.json
 # Local working notes, not part of the app
 PROJECT_MASTER_CHECKPOINT.md
 CLAUDE_HANDOVER.md
-flutter_01.png
+flutter_*.png
 
 # Output of tools/check.sh
 tools/check.log
